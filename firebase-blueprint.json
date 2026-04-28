@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with personalization data",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "age": { "type": "number" },
+        "state": { "type": "string" },
+        "language": { "type": "string" },
+        "onboarded": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["onboarded", "createdAt"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Voter registration application",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "dob": { "type": "string" },
+        "aadhar": { "type": "string" },
+        "state": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "fullName", "dob", "state", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile tied to Firebase Auth UID"
+    },
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Voter registrations per user"
+    }
+  }
+}

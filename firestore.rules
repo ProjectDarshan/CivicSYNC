@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Validation Helpers
+    function isValidUser(data) {
+      return data.keys().hasAll(['onboarded', 'createdAt']) &&
+        data.onboarded is bool &&
+        data.createdAt is timestamp &&
+        (data.get('name', '') is string && data.get('name', '').size() <= 100) &&
+        (data.get('age', 0) is number) &&
+        (data.get('state', '') is string && data.get('state', '').size() <= 100) &&
+        (data.get('language', '') is string && data.get('language', '').size() <= 10);
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll(['userId', 'fullName', 'dob', 'state', 'status', 'createdAt']) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() <= 200 &&
+        data.dob is string && data.dob.size() <= 20 &&
+        data.state is string && data.state.size() <= 100 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Rules for users
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && 
+        isValidUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && 
+        isValidUser(incoming()) && incoming().createdAt == existing().createdAt;
+    }
+
+    // Rules for registrations
+    match /registrations/{registrationId} {
+      allow read: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(registrationId) && 
+        isValidRegistration(incoming()) && 
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().status == 'pending';
+      // Updates are not allowed for regular users (only admins could process/update status later)
+      allow update: if false; 
+    }
+  }
+}
